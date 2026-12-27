@@ -48,8 +48,10 @@ public class TimeUpdatePacket implements MinecraftPacket {
     if (protocolVersion.noLessThan(ProtocolVersion.MINECRAFT_26_1)) {
       ProtocolUtils.writeVarInt(buf, 1); // map size
       ProtocolUtils.writeVarInt(buf, 0); // overworld
-      buf.writeLong(this.timeOfDay);
-      buf.writeBoolean(false); // no ticking
+      // Mojang 26.1+ ClockNetworkState: VarLong totalTicks, float partialTick, float rate
+      writeVarLong(buf, this.timeOfDay);
+      buf.writeFloat(0.0f); // partialTick
+      buf.writeFloat(0.0f); // rate (no ticking)
     } else {
       buf.writeLong(this.timeOfDay);
 
@@ -57,6 +59,14 @@ public class TimeUpdatePacket implements MinecraftPacket {
         buf.writeBoolean(false); // no ticking
       }
     }
+  }
+
+  private static void writeVarLong(ByteBuf buf, long value) {
+    while ((value & ~0x7FL) != 0L) {
+      buf.writeByte((int) ((value & 0x7FL) | 0x80L));
+      value >>>= 7;
+    }
+    buf.writeByte((int) value);
   }
 
   @Override

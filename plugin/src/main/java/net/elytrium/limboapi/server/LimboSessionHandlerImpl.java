@@ -149,6 +149,11 @@ public class LimboSessionHandlerImpl implements MinecraftSessionHandler {
         return;
       }
 
+      if (!this.playTransition.isDone()) {
+        // Client is still in CONFIG phase (e.g. downloading resource pack); do not send or time out play keepalives yet.
+        return;
+      }
+
       if (this.keepAlivePending) {
         if (++this.keepAlivesSkipped == 2) {
           connection.closeWith(this.plugin.getPackets().getTimeOut(this.player.getConnection().getState()));
@@ -168,14 +173,8 @@ public class LimboSessionHandlerImpl implements MinecraftSessionHandler {
         keepAlive.setRandomId(this.keepAliveKey);
         this.keepAlivePending = true;
         this.keepAlivesSkipped = 0;
-        this.playTransition.thenRun(() -> {
-          this.keepAliveSentTime = System.currentTimeMillis();
-          if (this.keepAliveTask.isCancelled()) {
-            this.keepAlivePending = false;
-          } else {
-            connection.write(keepAlive);
-          }
-        });
+        this.keepAliveSentTime = System.currentTimeMillis();
+        connection.write(keepAlive);
       }
     }, 250, serverReadTimeout, TimeUnit.MILLISECONDS);
   }
